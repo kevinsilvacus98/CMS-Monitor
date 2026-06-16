@@ -1,0 +1,43 @@
+name: CMS Drug Price Negotiation Monitor
+
+on:
+  schedule:
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+
+jobs:
+  monitor:
+    name: Check CMS for New Releases
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install requests beautifulsoup4
+
+      - name: Run CMS monitor
+        env:
+          SMTP_HOST:    ${{ secrets.SMTP_HOST }}
+          SMTP_PORT:    ${{ secrets.SMTP_PORT }}
+          SMTP_USER:    ${{ secrets.SMTP_USER }}
+          SMTP_PASS:    ${{ secrets.SMTP_PASS }}
+          NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
+        run: |
+          python scripts/cms_monitor.py
+
+      - name: Commit updated snapshot
+        run: |
+          git config user.name  "cms-monitor-bot"
+          git config user.email "cms-monitor-bot@users.noreply.github.com"
+          git add snapshots.json
+          git diff --staged --quiet || git commit -m "chore: update CMS snapshots" || echo "no changes"
+          git push || echo "nothing to push"
